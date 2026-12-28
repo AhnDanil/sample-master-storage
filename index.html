@@ -159,7 +159,7 @@
       <div class="bg-white rounded-2xl p-2.5 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row gap-2">
         <div class="relative flex-1">
           <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-          <input id="gridSearchInput" type="text" oninput="handleGridSearch()" placeholder="Search Part No, Drawing No, Name, Customer, PIC..." class="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white transition" />
+          <input id="gridSearchInput" type="text" oninput="handleGridSearch()" placeholder="Search Part No, Drawing No, Name, Customer, CR..." class="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white transition" />
           <button id="clearSearchBtn" onclick="clearGridSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
             <i class="fa-solid fa-circle-xmark"></i>
           </button>
@@ -426,23 +426,23 @@
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Drawing Number *</label>
-              <input id="inDrawingNumber" type="text" required placeholder="e.g. DWG-2026-014" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <input id="inDrawingNumber" type="text" required placeholder="e.g. D2612xxxx" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-500" />
             </div>
           </div>
 
           <div>
             <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Part Name *</label>
-            <input id="inPartName" type="text" required placeholder="e.g. Precision Bracket Assy" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            <input id="inPartName" type="text" required placeholder="e.g. BOLT, HUB M20 x 85 mm" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Customer Representative (CR) *</label>
-              <input id="inPic" type="text" required placeholder="e.g. Budi Santoso" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <input id="inPic" type="text" required placeholder="e.g. Dede Abdullah" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Customer Name *</label>
-              <input id="inCustomer" type="text" required placeholder="e.g. PT Astra Components" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <input id="inCustomer" type="text" required placeholder="e.g. PT Astra Daihatsu Motores" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
             </div>
           </div>
 
