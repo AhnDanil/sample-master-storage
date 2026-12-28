@@ -291,6 +291,7 @@
             <option value="ALL">All Types</option>
             <option value="INPUT">Input Item</option>
             <option value="TAKE">Take Item</option>
+            <option value="EDIT">Edit Item</option>
           </select>
         </div>
       </div>
@@ -491,12 +492,7 @@
       </div>
       <p class="text-xs text-slate-500">Your name is automatically recorded with the date &amp; time on every Input or Take transaction.</p>
       <input id="operatorNameInput" type="text" placeholder="Enter Operator Name" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500" />
-      <div class="flex flex-wrap gap-1.5">
-        <button type="button" onclick="quickSetOperator('Rina W.')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium">Rina W.</button>
-        <button type="button" onclick="quickSetOperator('Andi P.')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium">Andi P.</button>
-        <button type="button" onclick="quickSetOperator('Dewi K.')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium">Dewi K.</button>
-        <button type="button" onclick="quickSetOperator('Agus S.')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium">Agus S.</button>
-      </div>
+      <div id="quickOperatorChips" class="flex flex-wrap gap-1.5"></div>
       <button onclick="saveOperatorName()" class="w-full bg-slate-900 hover:bg-slate-800 text-white py-2.5 rounded-xl text-sm font-bold transition active:scale-95">
         Save Operator
       </button>
@@ -570,6 +566,64 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: EDIT ITEM ==================== -->
+  <div id="editItemModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-pen-to-square text-amber-500"></i> Edit Item
+        </h3>
+        <button onclick="closeEditItemModal()" class="text-slate-400 hover:text-slate-700">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form id="editItemForm" onsubmit="handleEditItemSubmit(event)" class="space-y-3">
+        <input type="hidden" id="editItemId" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Part Number *</label>
+            <input id="editPartNumber" type="text" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Drawing Number *</label>
+            <input id="editDrawingNumber" type="text" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Part Name *</label>
+          <input id="editPartName" type="text" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">PIC *</label>
+            <input id="editPic" type="text" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Customer *</label>
+            <input id="editCustomer" type="text" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Quantity (pcs) *</label>
+          <input id="editQuantity" type="number" min="1" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="closeEditItemModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 rounded-xl text-xs transition">
+            Cancel
+          </button>
+          <button type="submit" class="flex-1 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 rounded-xl text-xs shadow-sm transition active:scale-95">
+            Save Changes
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toastContainer" class="fixed top-16 right-3 left-3 sm:left-auto sm:w-80 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
 
@@ -583,14 +637,14 @@
 
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'samplerack-10x10-default';
     const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
-  apiKey: "AIzaSyDOVHMAPRp4U6pPIpH7LnOf5woMZKcyLA4",
-  authDomain: "obeya-storage.firebaseapp.com",
-  projectId: "obeya-storage",
-  storageBucket: "obeya-storage.firebasestorage.app",
-  messagingSenderId: "52647783041",
-  appId: "1:52647783041:web:fda0eb4f8ea28cbce3bb80",
-  measurementId: "G-8P2YW3M5K4"
-};
+      apiKey: "AIzaSyDOVHMAPRp4U6pPIpH7LnOf5woMZKcyLA4",
+      authDomain: "obeya-storage.firebaseapp.com",
+      projectId: "obeya-storage",
+      storageBucket: "obeya-storage.firebasestorage.app",
+      messagingSenderId: "52647783041",
+      appId: "1:52647783041:web:fda0eb4f8ea28cbce3bb80",
+      measurementId: "G-8P2YW3M5K4"
+    };
 
     let db = null;
     let auth = null;
@@ -726,8 +780,12 @@
     const STORAGE_KEYS = {
       INVENTORY: 'samplerack_inventory_v1',
       HISTORY: 'samplerack_history_v1',
-      OPERATOR: 'samplerack_operator_v1'
+      OPERATOR: 'samplerack_operator_v1',
+      OPERATORS_LIST: 'samplerack_operators_list_v1'
     };
+
+    const DEFAULT_OPERATORS = ['Rina W.', 'Andi P.', 'Dewi K.', 'Agus S.'];
+    let operatorsList = [...DEFAULT_OPERATORS];
 
     let inventory = {}; // { "A1": [ { id, partNumber, drawingNumber, partName, pic, customer, qty, updatedAt, updatedBy } ] }
     let historyLog = []; // [ { id, timestamp, type: 'INPUT'|'TAKE', boxId, partNumber, drawingNumber, partName, qty, operator, pic, customer } ]
@@ -754,6 +812,12 @@
         const savedOp = localStorage.getItem(STORAGE_KEYS.OPERATOR);
         if (savedOp) currentOperator = savedOp;
 
+        const savedOpsList = localStorage.getItem(STORAGE_KEYS.OPERATORS_LIST);
+        if (savedOpsList) {
+          const parsed = JSON.parse(savedOpsList);
+          if (Array.isArray(parsed) && parsed.length > 0) operatorsList = parsed;
+        }
+
         const savedInv = localStorage.getItem(STORAGE_KEYS.INVENTORY);
         const savedHist = localStorage.getItem(STORAGE_KEYS.HISTORY);
 
@@ -774,6 +838,7 @@
         localStorage.setItem(STORAGE_KEYS.INVENTORY, JSON.stringify(inventory));
         localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(historyLog));
         localStorage.setItem(STORAGE_KEYS.OPERATOR, currentOperator);
+        localStorage.setItem(STORAGE_KEYS.OPERATORS_LIST, JSON.stringify(operatorsList));
       } catch (err) {
         console.error('Failed to save state:', err);
         showToast('Storage quota exceeded. Consider exporting CSV.', 'error');
@@ -1243,6 +1308,9 @@
             <button onclick="handleTakeItem('${item.id}')" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white py-1.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95">
               <i class="fa-solid fa-arrow-up-from-bracket"></i> Take Item
             </button>
+            <button onclick="openEditItemModal('${item.id}')" class="bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-800 border border-slate-200 hover:border-amber-300 py-1.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition active:scale-95" title="Edit Item Details">
+              <i class="fa-solid fa-pen-to-square"></i> Edit
+            </button>
           </div>
         </div>
       `).join('');
@@ -1313,9 +1381,62 @@
       });
     }
 
+    function openEditItemModal(itemId) {
+      if (!activeBoxId) return;
+      const items = getBoxItems(activeBoxId);
+      const item = items.find(it => it.id === itemId);
+      if (!item) return;
+
+      document.getElementById('editItemId').value = item.id;
+      document.getElementById('editPartNumber').value = item.partNumber || '';
+      document.getElementById('editDrawingNumber').value = item.drawingNumber || '';
+      document.getElementById('editPartName').value = item.partName || '';
+      document.getElementById('editPic').value = item.pic || '';
+      document.getElementById('editCustomer').value = item.customer || '';
+      document.getElementById('editQuantity').value = item.qty || 1;
+
+      document.getElementById('editItemModal').classList.remove('hidden');
+    }
+
+    function closeEditItemModal() {
+      document.getElementById('editItemModal').classList.add('hidden');
+    }
+
+    function handleEditItemSubmit(e) {
+      e.preventDefault();
+      if (!activeBoxId) return;
+
+      const itemId = document.getElementById('editItemId').value;
+      const partNumber = document.getElementById('editPartNumber').value.trim();
+      const drawingNumber = document.getElementById('editDrawingNumber').value.trim();
+      const partName = document.getElementById('editPartName').value.trim();
+      const pic = document.getElementById('editPic').value.trim();
+      const customer = document.getElementById('editCustomer').value.trim();
+      const qty = parseInt(document.getElementById('editQuantity').value, 10);
+
+      if (isNaN(qty) || qty < 1) {
+        showToast('Please enter a valid quantity (at least 1 pc).', 'error');
+        return;
+      }
+
+      closeEditItemModal();
+      openTxConfirmModal({
+        type: 'EDIT',
+        boxId: activeBoxId,
+        itemId,
+        partNumber,
+        drawingNumber,
+        partName,
+        pic,
+        customer,
+        qty
+      });
+    }
+
     function openTxConfirmModal(txData) {
       pendingTx = txData;
       const isInput = txData.type === 'INPUT';
+      const isEdit = txData.type === 'EDIT';
       const iconEl = document.getElementById('txConfirmIcon');
       const titleEl = document.getElementById('txConfirmTitle');
       const submitBtn = document.getElementById('txConfirmSubmitBtn');
@@ -1330,6 +1451,13 @@
         submitBtn.className = 'flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-sm transition active:scale-95';
         submitBtn.textContent = 'Confirm Input';
         opHint.textContent = 'Operator who inputs this item will be recorded.';
+      } else if (isEdit) {
+        iconEl.className = 'w-10 h-10 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0';
+        iconEl.innerHTML = '<i class="fa-solid fa-pen-to-square text-lg"></i>';
+        titleEl.textContent = 'Confirm Edit Item';
+        submitBtn.className = 'flex-1 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 rounded-xl text-xs shadow-sm transition active:scale-95';
+        submitBtn.textContent = 'Confirm Edit';
+        opHint.textContent = 'Operator who edited this item will be recorded.';
       } else {
         iconEl.className = 'w-10 h-10 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0';
         iconEl.innerHTML = '<i class="fa-solid fa-arrow-right-from-bracket text-lg"></i>';
@@ -1340,12 +1468,12 @@
       }
 
       summaryEl.innerHTML = `
-        <div class="flex justify-between"><span class="text-slate-500">Transaction:</span><strong class="${isInput ? 'text-emerald-700' : 'text-rose-700'}">${txData.type}</strong></div>
+        <div class="flex justify-between"><span class="text-slate-500">Transaction:</span><strong class="${isInput ? 'text-emerald-700' : (isEdit ? 'text-amber-700' : 'text-rose-700')}">${txData.type}</strong></div>
         <div class="flex justify-between"><span class="text-slate-500">Box ID:</span><strong class="font-mono">${escapeHtml(txData.boxId)}</strong></div>
         <div class="flex justify-between"><span class="text-slate-500">Part Number:</span><strong class="font-mono">${escapeHtml(txData.partNumber)}</strong></div>
         <div class="flex justify-between gap-2"><span class="text-slate-500 shrink-0">Part Name:</span><strong class="text-right truncate">${escapeHtml(txData.partName)}</strong></div>
-        <div class="flex justify-between"><span class="text-slate-500">Quantity:</span><strong class="font-mono ${isInput ? 'text-emerald-700' : 'text-rose-700'}">${isInput ? '+' : '-'}${txData.qty} pcs</strong></div>
-        ${!isInput ? `<div class="flex justify-between"><span class="text-slate-500">Remaining:</span><strong class="font-mono">${txData.currentQty - txData.qty} pcs</strong></div>` : ''}
+        <div class="flex justify-between"><span class="text-slate-500">Quantity:</span><strong class="font-mono ${isInput ? 'text-emerald-700' : (isEdit ? 'text-amber-700' : 'text-rose-700')}">${isInput ? '+' : (isEdit ? '' : '-')}${txData.qty} pcs</strong></div>
+        ${(!isInput && !isEdit) ? `<div class="flex justify-between"><span class="text-slate-500">Remaining:</span><strong class="font-mono">${txData.currentQty - txData.qty} pcs</strong></div>` : ''}
       `;
 
       opInput.value = currentOperator;
@@ -1484,6 +1612,47 @@
         renderGrid();
         renderHistory();
         showToast(`Took ${tx.qty}× ${item.partNumber} from Box ${tx.boxId} by ${operatorName}`, 'info');
+      } else if (tx.type === 'EDIT') {
+        const items = getBoxItems(tx.boxId);
+        const item = items.find(it => it.id === tx.itemId);
+        if (!item) {
+          closeTxConfirmModal();
+          return;
+        }
+
+        item.partNumber = tx.partNumber;
+        item.drawingNumber = tx.drawingNumber;
+        item.partName = tx.partName;
+        item.pic = tx.pic;
+        item.customer = tx.customer;
+        item.qty = tx.qty;
+        item.updatedAt = nowIso;
+        item.updatedBy = operatorName;
+
+        const newEditTx = {
+          id: 'tx-' + Date.now(),
+          timestamp: nowIso,
+          type: 'EDIT',
+          boxId: tx.boxId,
+          partNumber: item.partNumber,
+          drawingNumber: item.drawingNumber,
+          partName: item.partName,
+          qty: item.qty,
+          operator: operatorName,
+          pic: item.pic,
+          customer: item.customer
+        };
+        historyLog.unshift(newEditTx);
+
+        saveState();
+        if (window.cloudSaveBox) window.cloudSaveBox(tx.boxId, inventory[tx.boxId] || []);
+        if (window.cloudAddHistory) window.cloudAddHistory(newEditTx);
+
+        closeTxConfirmModal();
+        refreshBoxModal();
+        renderGrid();
+        renderHistory();
+        showToast(`Updated ${item.partNumber} in Box ${tx.boxId} by ${operatorName}`, 'success');
       }
     }
 
@@ -1672,17 +1841,23 @@
 
       container.innerHTML = filtered.map(tx => {
         const isInput = tx.type === 'INPUT';
+        const isEdit = tx.type === 'EDIT';
+        const iconBg = isInput ? 'bg-emerald-100 text-emerald-700' : (isEdit ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700');
+        const iconClass = isInput ? 'fa-arrow-right-to-bracket' : (isEdit ? 'fa-pen-to-square' : 'fa-arrow-right-from-bracket');
+        const badgeBg = isInput ? 'bg-emerald-600 text-white' : (isEdit ? 'bg-amber-500 text-slate-950' : 'bg-rose-600 text-white');
+        const qtyColor = isInput ? 'text-emerald-700' : (isEdit ? 'text-amber-700' : 'text-rose-700');
+        const qtyPrefix = isInput ? '+' : (isEdit ? '' : '-');
         return `
           <div class="bg-white rounded-2xl p-3 border border-slate-200 shadow-xs flex items-start gap-3">
-            <div class="w-9 h-9 rounded-xl shrink-0 flex items-center justify-center font-bold text-sm ${isInput ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
-              <i class="fa-solid ${isInput ? 'fa-arrow-right-to-bracket' : 'fa-arrow-right-from-bracket'}"></i>
+            <div class="w-9 h-9 rounded-xl shrink-0 flex items-center justify-center font-bold text-sm ${iconBg}">
+              <i class="fa-solid ${iconClass}"></i>
             </div>
             <div class="flex-1 min-w-0">
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <div class="flex items-center gap-1.5">
-                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${isInput ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}">${tx.type}</span>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${badgeBg}">${tx.type}</span>
                   <button onclick="openBoxModal('${tx.boxId}')" class="font-mono text-xs font-bold text-slate-900 bg-slate-100 hover:bg-amber-100 px-2 py-0.5 rounded-md transition">Box ${tx.boxId}</button>
-                  <span class="font-mono text-xs font-extrabold ${isInput ? 'text-emerald-700' : 'text-rose-700'}">${isInput ? '+' : '-'}${tx.qty}</span>
+                  <span class="font-mono text-xs font-extrabold ${qtyColor}">${qtyPrefix}${tx.qty}</span>
                 </div>
                 <span class="text-[10px] text-slate-400 font-mono">${formatDateTime(tx.timestamp)}</span>
               </div>
@@ -1730,7 +1905,26 @@
 
     function openOperatorModal() {
       document.getElementById('operatorNameInput').value = currentOperator;
+      renderQuickOperatorChips();
       document.getElementById('operatorModal').classList.remove('hidden');
+    }
+
+    function renderQuickOperatorChips() {
+      const container = document.getElementById('quickOperatorChips');
+      if (!container) return;
+      container.innerHTML = operatorsList.map((name) => `
+        <span class="inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 rounded-lg px-2 py-1 text-xs font-medium text-slate-700">
+          <button type="button" onclick="quickSetOperator('${escapeHtml(name)}')">${escapeHtml(name)}</button>
+          <button type="button" onclick="removeQuickOperator('${escapeHtml(name)}')" class="text-slate-400 hover:text-rose-600 ml-0.5 leading-none" title="Remove ${escapeHtml(name)}">&times;</button>
+        </span>
+      `).join('');
+    }
+
+    function removeQuickOperator(name) {
+      operatorsList = operatorsList.filter((op) => op !== name);
+      if (operatorsList.length === 0) operatorsList = [...DEFAULT_OPERATORS];
+      saveState();
+      renderQuickOperatorChips();
     }
 
     function closeOperatorModal() {
@@ -1748,6 +1942,9 @@
         return;
       }
       currentOperator = val;
+      if (!operatorsList.some((op) => op.toLowerCase() === val.toLowerCase())) {
+        operatorsList.push(val);
+      }
       saveState();
       updateOperatorUI();
       closeOperatorModal();
