@@ -784,12 +784,12 @@
       OPERATORS_LIST: 'samplerack_operators_list_v1'
     };
 
-    const DEFAULT_OPERATORS = ['Rina W.', 'Andi P.', 'Dewi K.', 'Agus S.'];
+    const DEFAULT_OPERATORS = ['Luthfi', 'Sadewa', 'Elita', 'Putut'];
     let operatorsList = [...DEFAULT_OPERATORS];
 
     let inventory = {}; // { "A1": [ { id, partNumber, drawingNumber, partName, pic, customer, qty, updatedAt, updatedBy } ] }
     let historyLog = []; // [ { id, timestamp, type: 'INPUT'|'TAKE', boxId, partNumber, drawingNumber, partName, qty, operator, pic, customer } ]
-    let currentOperator = 'Rina W.';
+    let currentOperator = 'Luthfi';
     let activeBoxId = null;
     let html5QrCode = null;
     let isScanning = false;
@@ -875,7 +875,7 @@
             customer: 'PT Astra Components',
             qty: 10,
             updatedAt: fmt(180),
-            updatedBy: 'Rina W.'
+            updatedBy: 'Luthfi'
           },
           {
             id: 'itm-2',
@@ -886,7 +886,7 @@
             customer: 'PT Astra Components',
             qty: 5,
             updatedAt: fmt(120),
-            updatedBy: 'Andi P.'
+            updatedBy: 'Sadewa'
           }
         ],
         B3: [
@@ -899,7 +899,7 @@
             customer: 'Nusantara Precision',
             qty: 8,
             updatedAt: fmt(90),
-            updatedBy: 'Rina W.'
+            updatedBy: 'Putut'
           }
         ],
         D5: [
@@ -912,7 +912,7 @@
             customer: 'IndoElectro Mfg',
             qty: 12,
             updatedAt: fmt(45),
-            updatedBy: 'Dewi K.'
+            updatedBy: 'Elita'
           }
         ],
         F2: [
@@ -925,7 +925,7 @@
             customer: 'Global Tech Assembly',
             qty: 6,
             updatedAt: fmt(20),
-            updatedBy: 'Agus S.'
+            updatedBy: 'Sadewa'
           }
         ]
       };
@@ -940,8 +940,8 @@
           drawingNumber: 'DWG-2026-102',
           partName: 'Heat Sink Plate',
           qty: 6,
-          operator: 'Agus S.',
-          pic: 'Rizal Hakim',
+          operator: 'Putut',
+          pic: 'Yuli S.',
           customer: 'Global Tech Assembly'
         },
         {
@@ -953,8 +953,8 @@
           drawingNumber: 'DWG-2026-089',
           partName: 'Sensor Mount Bracket',
           qty: 12,
-          operator: 'Dewi K.',
-          pic: 'Dimas Pratama',
+          operator: 'Sadewa',
+          pic: 'Didik Wahyudi',
           customer: 'IndoElectro Mfg'
         },
         {
@@ -966,8 +966,8 @@
           drawingNumber: 'DWG-2026-045',
           partName: 'Shaft Coupling Pin',
           qty: 8,
-          operator: 'Rina W.',
-          pic: 'Hendra Wijaya',
+          operator: 'Luthfi',
+          pic: 'Yuli S.',
           customer: 'Nusantara Precision'
         },
         {
@@ -979,8 +979,8 @@
           drawingNumber: 'DWG-2026-012',
           partName: 'Rubber Gasket Seal',
           qty: 5,
-          operator: 'Andi P.',
-          pic: 'Siti Aminah',
+          operator: 'Elita',
+          pic: 'Didik Wahyudi',
           customer: 'PT Astra Components'
         },
         {
@@ -992,8 +992,8 @@
           drawingNumber: 'DWG-2026-011',
           partName: 'Housing Flange Cover',
           qty: 10,
-          operator: 'Rina W.',
-          pic: 'Budi Santoso',
+          operator: 'Sadewa',
+          pic: 'Dede Abdullah',
           customer: 'PT Astra Components'
         }
       ];
