@@ -1,0 +1,1794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SampleRack 10×10 — Sample Storage Management</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Google Font: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <!-- QR Code Generator (qrcode.js) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- QR Code Scanner (html5-qrcode) -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Hide scrollbar for clean mobile grid scrolling */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Highlight pulse for search matches */
+    @keyframes matchPulse {
+      0%, 100% { box-shadow: 0 0 0 2px #f59e0b, 0 0 12px rgba(245, 158, 11, 0.5); }
+      50% { box-shadow: 0 0 0 3px #d97706, 0 0 16px rgba(245, 158, 11, 0.8); }
+    }
+    .search-match {
+      animation: matchPulse 1.5s infinite;
+      z-index: 10;
+      transform: scale(1.06);
+    }
+
+    /* Smooth bottom sheet animation */
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.5; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Print styling for QR Labels */
+    @media print {
+      header, nav, .no-print, #toastContainer, #boxModal, #qrLabelModal, #confirmModal {
+        display: none !important;
+      }
+      body {
+        background: #ffffff !important;
+      }
+      #view-labels {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .print-grid {
+        display: grid !important;
+        grid-template-columns: repeat(4, 1fr) !important;
+        gap: 8px !important;
+      }
+      .qr-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        border: 1px dashed #64748b !important;
+        box-shadow: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+  <!-- TOP HEADER (Sticky) -->
+  <header class="sticky top-0 z-30 bg-slate-900 text-white shadow-md no-print">
+    <div class="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black shadow-sm shrink-0">
+          <i class="fa-solid fa-boxes-stacked text-base"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold leading-tight truncate tracking-tight">SampleRack 10×10</h1>
+          <p class="text-[11px] text-slate-400 leading-tight truncate">Storage Monitor &bull; Max 15 Types/Box</p>
+        </div>
+      </div>
+
+      <!-- Operator & Reset Controls -->
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="syncStatusBadge" class="inline-flex items-center gap-1.5 bg-slate-800 border border-slate-700 px-2 py-1.5 rounded-xl text-[10px] font-semibold text-amber-300" title="Live Multi-Phone Sync Status">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span class="hidden sm:inline">Connecting...</span>
+        </span>
+        <button id="operatorBadgeBtn" onclick="openOperatorModal()" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-medium transition active:scale-95" title="Change Active Operator">
+          <i class="fa-solid fa-user-gear text-amber-400"></i>
+          <span id="currentOperatorLabel" class="max-w-[90px] sm:max-w-[140px] truncate">Operator</span>
+        </button>
+        <button onclick="openResetConfirm()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-rose-600/90 border border-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition active:scale-95" title="Reset / Clear Data">
+          <i class="fa-solid fa-rotate-right text-xs"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT AREA -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-4 pt-3 pb-24">
+
+    <!-- ==================== VIEW 1: MAP (10x10 GRID) ==================== -->
+    <section id="view-map" class="space-y-3">
+      <!-- KPI Summary Bar -->
+      <div class="grid grid-cols-4 gap-2">
+        <div class="bg-white rounded-2xl p-2.5 shadow-sm border border-slate-200/80 text-center">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Total Types</div>
+          <div id="kpiTotalTypes" class="text-lg sm:text-xl font-extrabold text-slate-900 font-mono leading-tight">0</div>
+        </div>
+        <div class="bg-white rounded-2xl p-2.5 shadow-sm border border-slate-200/80 text-center">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Total Pcs</div>
+          <div id="kpiTotalItems" class="text-lg sm:text-xl font-extrabold text-blue-600 font-mono leading-tight">0</div>
+        </div>
+        <div class="bg-white rounded-2xl p-2.5 shadow-sm border border-slate-200/80 text-center">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Occupied</div>
+          <div id="kpiOccupiedBoxes" class="text-lg sm:text-xl font-extrabold text-amber-600 font-mono leading-tight">0</div>
+        </div>
+        <div class="bg-white rounded-2xl p-2.5 shadow-sm border border-slate-200/80 text-center">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Full</div>
+          <div id="kpiFullBoxes" class="text-lg sm:text-xl font-extrabold text-rose-600 font-mono leading-tight">0</div>
+        </div>
+      </div>
+
+      <!-- Search & Quick Actions -->
+      <div class="bg-white rounded-2xl p-2.5 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row gap-2">
+        <div class="relative flex-1">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+          <input id="gridSearchInput" type="text" oninput="handleGridSearch()" placeholder="Search Part No, Drawing No, Name, Customer, PIC..." class="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white transition" />
+          <button id="clearSearchBtn" onclick="clearGridSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+            <i class="fa-solid fa-circle-xmark"></i>
+          </button>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="switchTab('scan')" class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition active:scale-95">
+            <i class="fa-solid fa-qrcode text-amber-400"></i>
+            <span>Scan QR</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Search Match Banner -->
+      <div id="searchMatchBanner" class="hidden bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-3 py-2 text-xs font-medium flex items-center justify-between">
+        <span id="searchMatchText">Found 0 matching boxes</span>
+        <button onclick="clearGridSearch()" class="underline font-semibold">Clear</button>
+      </div>
+
+      <!-- Legend -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] font-medium text-slate-600">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded bg-slate-200 border border-slate-300 inline-block"></span> Empty (0/15)
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded bg-blue-500 inline-block"></span> Partial (1–14 types)
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded bg-rose-500 inline-block"></span> Full (15/15 types)
+          </span>
+        </div>
+        <span class="text-slate-400">Tap any box to open</span>
+      </div>
+
+      <!-- 10x10 Storage Grid Container -->
+      <div class="bg-white rounded-2xl p-2 sm:p-3 shadow-sm border border-slate-200/80 overflow-x-auto no-scrollbar">
+        <div class="min-w-[330px]">
+          <!-- Column Headers A-J -->
+          <div id="gridColHeaders" class="grid grid-cols-[24px_repeat(10,minmax(0,1fr))] gap-1 mb-1 text-center text-[10px] sm:text-xs font-bold text-slate-500 font-mono">
+            <div></div>
+          </div>
+          <!-- Rows 1-10 -->
+          <div id="storageGridBody" class="space-y-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: SCAN QR ==================== -->
+    <section id="view-scan" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-qrcode text-amber-500"></i> Scan Box QR Code
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">Scan a physical box label or select a Box ID manually.</p>
+          </div>
+        </div>
+
+        <!-- Camera Scanner Area -->
+        <div class="bg-slate-900 rounded-2xl overflow-hidden relative min-h-[220px] flex flex-col items-center justify-center p-3 text-center">
+          <div id="qr-reader" class="w-full max-w-sm rounded-xl overflow-hidden"></div>
+          <div id="scannerPlaceholder" class="text-slate-300 space-y-2 py-6">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-800 flex items-center justify-center text-2xl text-amber-400">
+              <i class="fa-solid fa-camera"></i>
+            </div>
+            <p class="text-sm font-medium">Camera Scanner Ready</p>
+            <p class="text-xs text-slate-400 max-w-xs">Tap Start Camera to scan a box QR code (e.g., <span class="font-mono text-amber-300">SAMPLE-BOX:A1</span>).</p>
+          </div>
+        </div>
+
+        <div class="flex gap-2">
+          <button id="startScanBtn" onclick="startQrScanner()" class="flex-1 bg-slate-900 hover:bg-slate-800 text-white py-2.5 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95">
+            <i class="fa-solid fa-video text-amber-400"></i> Start Camera
+          </button>
+          <button id="stopScanBtn" onclick="stopQrScanner()" class="hidden flex-1 bg-rose-600 hover:bg-rose-700 text-white py-2.5 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95">
+            <i class="fa-solid fa-stop"></i> Stop Camera
+          </button>
+        </div>
+
+        <!-- Divider -->
+        <div class="relative flex py-1 items-center">
+          <div class="flex-grow border-t border-slate-200"></div>
+          <span class="flex-shrink mx-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Or Quick-Scan / Manual Jump</span>
+          <div class="flex-grow border-t border-slate-200"></div>
+        </div>
+
+        <!-- Manual Box ID Selector -->
+        <div class="flex gap-2">
+          <select id="manualBoxCol" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <!-- Populated by JS -->
+          </select>
+          <select id="manualBoxRow" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <!-- Populated by JS -->
+          </select>
+          <button onclick="jumpToManualBox()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-5 py-2.5 rounded-xl text-sm transition active:scale-95">
+            Open
+          </button>
+        </div>
+
+        <!-- Quick-Scan Simulator Buttons -->
+        <div>
+          <p class="text-xs font-semibold text-slate-500 mb-2">Quick-Scan Simulator (Tap to simulate scanning):</p>
+          <div id="quickScanChips" class="flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: HISTORY LOG ==================== -->
+    <section id="view-history" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200/80 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Transaction History</h2>
+            <p class="text-xs text-slate-500">All Input &amp; Take actions with timestamp &amp; operator.</p>
+          </div>
+          <button onclick="exportHistoryCSV()" class="inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition active:scale-95 shrink-0">
+            <i class="fa-solid fa-file-csv"></i> Export CSV
+          </button>
+        </div>
+
+        <!-- Filters -->
+        <div class="flex flex-col sm:flex-row gap-2">
+          <div class="relative flex-1">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input id="historySearchInput" type="text" oninput="renderHistory()" placeholder="Filter by Box, Part No, Name, Operator, Customer..." class="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <select id="historyTypeFilter" onchange="renderHistory()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="ALL">All Types</option>
+            <option value="INPUT">Input Item</option>
+            <option value="TAKE">Take Item</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- History List -->
+      <div id="historyContainer" class="space-y-2"></div>
+    </section>
+
+    <!-- ==================== VIEW 4: PRINTABLE QR LABELS ==================== -->
+    <section id="view-labels" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Box QR Labels (A1–J10)</h2>
+          <p class="text-xs text-slate-500">Print and attach labels directly to physical sample boxes.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <select id="labelRangeFilter" onchange="renderAllQrLabels()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="ALL">All 100 Boxes (A1–J10)</option>
+            <option value="OCCUPIED">Occupied Boxes Only</option>
+            <option value="A">Column A (A1–A10)</option>
+            <option value="B">Column B (B1–B10)</option>
+            <option value="C">Column C (C1–C10)</option>
+            <option value="D">Column D (D1–D10)</option>
+            <option value="E">Column E (E1–E10)</option>
+            <option value="F">Column F (F1–F10)</option>
+            <option value="G">Column G (G1–G10)</option>
+            <option value="H">Column H (H1–H10)</option>
+            <option value="I">Column I (I1–I10)</option>
+            <option value="J">Column J (J1–J10)</option>
+          </select>
+          <button onclick="window.print()" class="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition active:scale-95 shrink-0">
+            <i class="fa-solid fa-print text-amber-400"></i> Print
+          </button>
+        </div>
+      </div>
+
+      <!-- Printable QR Grid -->
+      <div id="allQrLabelsGrid" class="print-grid grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2.5"></div>
+    </section>
+
+  </main>
+
+  <!-- MOBILE BOTTOM NAVIGATION BAR -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 shadow-lg no-print">
+    <div class="max-w-5xl mx-auto grid grid-cols-4 h-16">
+      <button onclick="switchTab('map')" data-tab="map" class="nav-btn flex flex-col items-center justify-center gap-1 text-amber-600 font-semibold transition">
+        <i class="fa-solid fa-border-all text-lg"></i>
+        <span class="text-[11px]">Map</span>
+      </button>
+      <button onclick="switchTab('scan')" data-tab="scan" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 hover:text-slate-800 font-medium transition">
+        <i class="fa-solid fa-qrcode text-lg"></i>
+        <span class="text-[11px]">Scan</span>
+      </button>
+      <button onclick="switchTab('history')" data-tab="history" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 hover:text-slate-800 font-medium transition">
+        <i class="fa-solid fa-clock-rotate-left text-lg"></i>
+        <span class="text-[11px]">History</span>
+      </button>
+      <button onclick="switchTab('labels')" data-tab="labels" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 hover:text-slate-800 font-medium transition">
+        <i class="fa-solid fa-tags text-lg"></i>
+        <span class="text-[11px]">QR Labels</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== MODAL: BOX DETAIL & TRANSACTIONS ==================== -->
+  <div id="boxModal" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white w-full sm:max-w-lg max-h-[92vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-slide-up">
+      <!-- Modal Header -->
+      <div class="bg-slate-900 text-white px-4 py-3.5 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+          <div id="modalBoxBadge" class="w-11 h-11 rounded-2xl bg-amber-500 text-slate-950 font-mono font-extrabold text-lg flex items-center justify-center shadow">A1</div>
+          <div>
+            <h3 class="text-base font-bold leading-tight">Box <span id="modalBoxTitle">A1</span></h3>
+            <p class="text-xs text-slate-300">
+              <span id="modalBoxTypes" class="font-mono font-bold text-white">0</span>/15 types &bull; <span id="modalBoxQty" class="font-mono font-bold text-amber-300">0</span> pcs
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="openSingleQrModal(activeBoxId)" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold flex items-center gap-1.5 transition" title="View Box QR Label">
+            <i class="fa-solid fa-qrcode text-amber-400"></i>
+            <span class="hidden sm:inline">QR Label</span>
+          </button>
+          <button onclick="closeBoxModal()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300 hover:text-white transition">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Capacity Progress Bar -->
+      <div class="px-4 pt-3 pb-2 bg-slate-50 border-b border-slate-200 shrink-0">
+        <div class="flex items-center justify-between text-xs font-semibold mb-1.5">
+          <span id="modalRemainingText" class="text-slate-600">15 slots remaining</span>
+          <span id="modalStatusPill" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-200 text-slate-700">Empty</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+          <div id="modalCapacityBar" class="h-full bg-blue-500 transition-all duration-300 rounded-full" style="width: 0%"></div>
+        </div>
+
+        <!-- Mode Toggle Tabs -->
+        <div class="grid grid-cols-2 gap-2 mt-3 bg-slate-200/70 p-1 rounded-xl">
+          <button id="tabContentsBtn" onclick="setBoxModalMode('contents')" class="py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition">
+            <i class="fa-solid fa-box-open mr-1"></i> Contents / Take
+          </button>
+          <button id="tabInputBtn" onclick="setBoxModalMode('input')" class="py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+            <i class="fa-solid fa-circle-plus mr-1 text-emerald-600"></i> Input Item
+          </button>
+        </div>
+      </div>
+
+      <!-- Modal Scrollable Body -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-3">
+        <!-- Pane A: Box Contents & Take Item -->
+        <div id="boxContentsPane" class="space-y-2.5"></div>
+
+        <!-- Pane B: Input Item Form -->
+        <form id="inputItemForm" onsubmit="handleInputItemSubmit(event)" class="hidden space-y-3">
+          <div class="bg-blue-50 border border-blue-100 rounded-xl p-2.5 text-xs text-blue-900 flex items-center justify-between gap-2">
+            <span><i class="fa-solid fa-user-check mr-1"></i> Operator: <strong id="formOperatorPreview"></strong></span>
+            <span class="font-mono font-bold text-right" id="formSlotStatus">15 new slots</span>
+          </div>
+
+          <div id="topUpHintBanner" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-[11px] text-amber-900 flex items-center gap-2">
+            <i class="fa-solid fa-layer-group text-amber-600 shrink-0"></i>
+            <span id="topUpHintText">Existing Part Number detected — will top up quantity without using a new type slot.</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Part Number *</label>
+              <input id="inPartNumber" type="text" required placeholder="e.g. PN-4401-A" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Drawing Number *</label>
+              <input id="inDrawingNumber" type="text" required placeholder="e.g. DWG-2026-014" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Part Name *</label>
+            <input id="inPartName" type="text" required placeholder="e.g. Precision Bracket Assy" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Person in Charge (PIC) *</label>
+              <input id="inPic" type="text" required placeholder="e.g. Budi Santoso" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Customer Name *</label>
+              <input id="inCustomer" type="text" required placeholder="e.g. PT Astra Components" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Quantity (pcs) *</label>
+            <input id="inQuantity" type="number" min="1" value="1" required placeholder="e.g. 10, 50, 200" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+
+          <button id="submitInputBtn" type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold py-3 rounded-xl text-sm shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2">
+            <i class="fa-solid fa-check-circle"></i> Record Input Item
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: SINGLE BOX QR LABEL ==================== -->
+  <div id="qrLabelModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-xs w-full p-5 text-center space-y-4">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Box QR Label</span>
+        <button onclick="closeSingleQrModal()" class="text-slate-400 hover:text-slate-700">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="border-2 border-dashed border-slate-300 rounded-2xl p-4 flex flex-col items-center gap-2 bg-slate-50">
+        <div id="singleQrBox" class="p-2 bg-white rounded-xl shadow-sm"></div>
+        <div id="singleQrLabelId" class="text-2xl font-black font-mono text-slate-900 tracking-wider">A1</div>
+        <div class="text-[11px] font-mono text-slate-500">Payload: <span id="singleQrPayload">SAMPLE-BOX:A1</span></div>
+      </div>
+      <button onclick="window.print()" class="w-full bg-slate-900 hover:bg-slate-800 text-white py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2">
+        <i class="fa-solid fa-print text-amber-400"></i> Print Labels View
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: OPERATOR SELECTOR ==================== -->
+  <div id="operatorModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-user-gear text-amber-500"></i> Active Operator
+        </h3>
+        <button onclick="closeOperatorModal()" class="text-slate-400 hover:text-slate-700">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500">Your name is automatically recorded with the date &amp; time on every Input or Take transaction.</p>
+      <input id="operatorNameInput" type="text" placeholder="Enter Operator Name" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500" />
+      <div class="flex flex-wrap gap-1.5">
+        <button type="button" onclick="quickSetOperator('Rina W.')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium">Rina W.</button>
+        <button type="button" onclick="quickSetOperator('Andi P.')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium">Andi P.</button>
+        <button type="button" onclick="quickSetOperator('Dewi K.')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium">Dewi K.</button>
+        <button type="button" onclick="quickSetOperator('Agus S.')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium">Agus S.</button>
+      </div>
+      <button onclick="saveOperatorName()" class="w-full bg-slate-900 hover:bg-slate-800 text-white py-2.5 rounded-xl text-sm font-bold transition active:scale-95">
+        Save Operator
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONFIRM RESET ==================== -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-center gap-3 text-rose-600">
+        <div class="w-10 h-10 rounded-2xl bg-rose-100 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Reset Storage Data?</h3>
+          <p class="text-xs text-slate-500">Choose whether to restore demo samples or wipe everything empty.</p>
+        </div>
+      </div>
+      <div class="space-y-2">
+        <button onclick="resetData('seed')" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 rounded-xl text-xs transition">
+          Restore Demo Sample Data
+        </button>
+        <button onclick="resetData('empty')" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 rounded-xl text-xs transition">
+          Clear All Boxes &amp; History (Empty)
+        </button>
+        <button onclick="closeResetConfirm()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 rounded-xl text-xs transition">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: TRANSACTION CONFIRMATION ==================== -->
+  <div id="txConfirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div id="txConfirmIcon" class="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-circle-check text-lg"></i>
+          </div>
+          <div>
+            <h3 id="txConfirmTitle" class="text-base font-bold text-slate-900 leading-tight">Confirm Transaction</h3>
+            <p class="text-[11px] text-slate-500">Please verify details before recording.</p>
+          </div>
+        </div>
+        <button onclick="closeTxConfirmModal()" class="text-slate-400 hover:text-slate-700">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Summary Box -->
+      <div id="txConfirmSummary" class="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs space-y-1.5"></div>
+
+      <!-- Operator Input (Editable & Required) -->
+      <div>
+        <label for="txConfirmOperatorInput" class="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">
+          Operator Name (Required) *
+        </label>
+        <input id="txConfirmOperatorInput" type="text" placeholder="Enter operator name..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        <p id="txConfirmOperatorHint" class="text-[10px] text-slate-400 mt-1">This operator will be recorded in the transaction history.</p>
+      </div>
+
+      <div class="flex gap-2">
+        <button type="button" onclick="closeTxConfirmModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 rounded-xl text-xs transition">
+          Cancel
+        </button>
+        <button type="button" id="txConfirmSubmitBtn" onclick="confirmPendingTransaction()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-sm transition active:scale-95">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toastContainer" class="fixed top-16 right-3 left-3 sm:left-auto sm:w-80 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
+
+  <script type="module">
+    // =========================================================================
+    // FIREBASE REAL-TIME MULTI-PHONE SYNC
+    // =========================================================================
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'samplerack-10x10-default';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : const firebaseConfig = {
+  apiKey: "AIzaSyDOVHMAPRp4U6pPIpH7LnOf5woMZKcyLA4",
+  authDomain: "obeya-storage.firebaseapp.com",
+  projectId: "obeya-storage",
+  storageBucket: "obeya-storage.firebasestorage.app",
+  messagingSenderId: "52647783041",
+  appId: "1:52647783041:web:fda0eb4f8ea28cbce3bb80",
+  measurementId: "G-8P2YW3M5K4"
+};;
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+
+    function updateSyncBadge(status) {
+      const badge = document.getElementById('syncStatusBadge');
+      if (!badge) return;
+      if (status === 'live') {
+        badge.className = 'inline-flex items-center gap-1.5 bg-emerald-950/80 border border-emerald-700/70 px-2 py-1.5 rounded-xl text-[10px] font-semibold text-emerald-300';
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span class="hidden sm:inline">Live Sync</span>';
+      } else if (status === 'error') {
+        badge.className = 'inline-flex items-center gap-1.5 bg-rose-950/80 border border-rose-700/70 px-2 py-1.5 rounded-xl text-[10px] font-semibold text-rose-300';
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-400"></span><span class="hidden sm:inline">Offline</span>';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 bg-slate-800 border border-slate-700 px-2 py-1.5 rounded-xl text-[10px] font-semibold text-amber-300';
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span><span class="hidden sm:inline">Connecting...</span>';
+      }
+    }
+
+    async function initCloudSync() {
+      if (!firebaseConfig) {
+        updateSyncBadge('error');
+        return;
+      }
+      try {
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        currentUser = auth.currentUser;
+        if (!currentUser) return;
+
+        // Subscribe to shared boxes collection
+        const boxesRef = collection(db, 'artifacts', appId, 'public', 'data', 'boxes');
+        onSnapshot(
+          boxesRef,
+          (snapshot) => {
+            const nextInv = {};
+            snapshot.forEach((docSnap) => {
+              const data = docSnap.data();
+              if (data && Array.isArray(data.items) && data.items.length > 0) {
+                nextInv[docSnap.id] = data.items;
+              }
+            });
+            window.applyRemoteInventory(nextInv);
+            updateSyncBadge('live');
+          },
+          (err) => {
+            console.error('Boxes sync error:', err);
+            updateSyncBadge('error');
+          }
+        );
+
+        // Subscribe to shared transaction history collection
+        const historyRef = collection(db, 'artifacts', appId, 'public', 'data', 'history');
+        onSnapshot(
+          historyRef,
+          (snapshot) => {
+            const nextHist = [];
+            snapshot.forEach((docSnap) => {
+              nextHist.push(docSnap.data());
+            });
+            // Sort newest first in JS memory (avoids complex Firestore indexes)
+            nextHist.sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
+            window.applyRemoteHistory(nextHist);
+          },
+          (err) => {
+            console.error('History sync error:', err);
+          }
+        );
+      } catch (err) {
+        console.error('Cloud init error:', err);
+        updateSyncBadge('error');
+      }
+    }
+
+    // Expose cloud write helpers to main script
+    window.cloudSaveBox = async function(boxId, items) {
+      if (!db || !currentUser) return;
+      try {
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'boxes', boxId);
+        if (!items || items.length === 0) {
+          await deleteDoc(ref);
+        } else {
+          await setDoc(ref, { boxId, items, updatedAt: new Date().toISOString() });
+        }
+      } catch (err) {
+        console.error('Failed to sync box:', err);
+      }
+    };
+
+    window.cloudAddHistory = async function(tx) {
+      if (!db || !currentUser || !tx || !tx.id) return;
+      try {
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'history', tx.id);
+        await setDoc(ref, tx);
+      } catch (err) {
+        console.error('Failed to sync history:', err);
+      }
+    };
+
+    window.cloudClearAll = async function(existingBoxIds, existingTxIds) {
+      if (!db || !currentUser) return;
+      try {
+        for (const id of existingBoxIds) {
+          await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'boxes', id));
+        }
+        for (const id of existingTxIds) {
+          await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'history', id));
+        }
+      } catch (err) {
+        console.error('Failed to clear cloud data:', err);
+      }
+    };
+
+    initCloudSync();
+  </script>
+
+  <script>
+    // =========================================================================
+    // CONSTANTS & STATE
+    // =========================================================================
+    const COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+    const ROWS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    const MAX_TYPES_PER_BOX = 15;
+
+    const STORAGE_KEYS = {
+      INVENTORY: 'samplerack_inventory_v1',
+      HISTORY: 'samplerack_history_v1',
+      OPERATOR: 'samplerack_operator_v1'
+    };
+
+    let inventory = {}; // { "A1": [ { id, partNumber, drawingNumber, partName, pic, customer, qty, updatedAt, updatedBy } ] }
+    let historyLog = []; // [ { id, timestamp, type: 'INPUT'|'TAKE', boxId, partNumber, drawingNumber, partName, qty, operator, pic, customer } ]
+    let currentOperator = 'Rina W.';
+    let activeBoxId = null;
+    let html5QrCode = null;
+    let isScanning = false;
+    let pendingTx = null;
+
+    // =========================================================================
+    // INITIALIZATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      populateManualSelectors();
+      renderQuickScanChips();
+      updateOperatorUI();
+      renderGrid();
+      renderHistory();
+    });
+
+    function loadState() {
+      try {
+        const savedOp = localStorage.getItem(STORAGE_KEYS.OPERATOR);
+        if (savedOp) currentOperator = savedOp;
+
+        const savedInv = localStorage.getItem(STORAGE_KEYS.INVENTORY);
+        const savedHist = localStorage.getItem(STORAGE_KEYS.HISTORY);
+
+        if (savedInv && savedHist) {
+          inventory = JSON.parse(savedInv);
+          historyLog = JSON.parse(savedHist);
+        } else {
+          seedSampleData();
+        }
+      } catch (err) {
+        console.error('Failed to load state:', err);
+        seedSampleData();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.INVENTORY, JSON.stringify(inventory));
+        localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(historyLog));
+        localStorage.setItem(STORAGE_KEYS.OPERATOR, currentOperator);
+      } catch (err) {
+        console.error('Failed to save state:', err);
+        showToast('Storage quota exceeded. Consider exporting CSV.', 'error');
+      }
+    }
+
+    window.applyRemoteInventory = function(nextInv) {
+      inventory = nextInv || {};
+      saveState();
+      renderGrid();
+      if (activeBoxId) {
+        refreshBoxModal();
+      }
+    };
+
+    window.applyRemoteHistory = function(nextHist) {
+      historyLog = nextHist || [];
+      saveState();
+      renderHistory();
+    };
+
+    function seedSampleData() {
+      const now = Date.now();
+      const fmt = (minsAgo) => new Date(now - minsAgo * 60000).toISOString();
+
+      inventory = {
+        A1: [
+          {
+            id: 'itm-1',
+            partNumber: 'PN-4401-A',
+            drawingNumber: 'DWG-2026-011',
+            partName: 'Housing Flange Cover',
+            pic: 'Budi Santoso',
+            customer: 'PT Astra Components',
+            qty: 10,
+            updatedAt: fmt(180),
+            updatedBy: 'Rina W.'
+          },
+          {
+            id: 'itm-2',
+            partNumber: 'PN-4402-B',
+            drawingNumber: 'DWG-2026-012',
+            partName: 'Rubber Gasket Seal',
+            pic: 'Siti Aminah',
+            customer: 'PT Astra Components',
+            qty: 5,
+            updatedAt: fmt(120),
+            updatedBy: 'Andi P.'
+          }
+        ],
+        B3: [
+          {
+            id: 'itm-3',
+            partNumber: 'PN-8820-X',
+            drawingNumber: 'DWG-2026-045',
+            partName: 'Shaft Coupling Pin',
+            pic: 'Hendra Wijaya',
+            customer: 'Nusantara Precision',
+            qty: 8,
+            updatedAt: fmt(90),
+            updatedBy: 'Rina W.'
+          }
+        ],
+        D5: [
+          {
+            id: 'itm-4',
+            partNumber: 'PN-9015-C',
+            drawingNumber: 'DWG-2026-089',
+            partName: 'Sensor Mount Bracket',
+            pic: 'Dimas Pratama',
+            customer: 'IndoElectro Mfg',
+            qty: 12,
+            updatedAt: fmt(45),
+            updatedBy: 'Dewi K.'
+          }
+        ],
+        F2: [
+          {
+            id: 'itm-5',
+            partNumber: 'PN-3100-M',
+            drawingNumber: 'DWG-2026-102',
+            partName: 'Heat Sink Plate',
+            pic: 'Rizal Hakim',
+            customer: 'Global Tech Assembly',
+            qty: 6,
+            updatedAt: fmt(20),
+            updatedBy: 'Agus S.'
+          }
+        ]
+      };
+
+      historyLog = [
+        {
+          id: 'tx-4',
+          timestamp: fmt(20),
+          type: 'INPUT',
+          boxId: 'F2',
+          partNumber: 'PN-3100-M',
+          drawingNumber: 'DWG-2026-102',
+          partName: 'Heat Sink Plate',
+          qty: 6,
+          operator: 'Agus S.',
+          pic: 'Rizal Hakim',
+          customer: 'Global Tech Assembly'
+        },
+        {
+          id: 'tx-3',
+          timestamp: fmt(45),
+          type: 'INPUT',
+          boxId: 'D5',
+          partNumber: 'PN-9015-C',
+          drawingNumber: 'DWG-2026-089',
+          partName: 'Sensor Mount Bracket',
+          qty: 12,
+          operator: 'Dewi K.',
+          pic: 'Dimas Pratama',
+          customer: 'IndoElectro Mfg'
+        },
+        {
+          id: 'tx-2',
+          timestamp: fmt(90),
+          type: 'INPUT',
+          boxId: 'B3',
+          partNumber: 'PN-8820-X',
+          drawingNumber: 'DWG-2026-045',
+          partName: 'Shaft Coupling Pin',
+          qty: 8,
+          operator: 'Rina W.',
+          pic: 'Hendra Wijaya',
+          customer: 'Nusantara Precision'
+        },
+        {
+          id: 'tx-1b',
+          timestamp: fmt(120),
+          type: 'INPUT',
+          boxId: 'A1',
+          partNumber: 'PN-4402-B',
+          drawingNumber: 'DWG-2026-012',
+          partName: 'Rubber Gasket Seal',
+          qty: 5,
+          operator: 'Andi P.',
+          pic: 'Siti Aminah',
+          customer: 'PT Astra Components'
+        },
+        {
+          id: 'tx-1a',
+          timestamp: fmt(180),
+          type: 'INPUT',
+          boxId: 'A1',
+          partNumber: 'PN-4401-A',
+          drawingNumber: 'DWG-2026-011',
+          partName: 'Housing Flange Cover',
+          qty: 10,
+          operator: 'Rina W.',
+          pic: 'Budi Santoso',
+          customer: 'PT Astra Components'
+        }
+      ];
+
+      saveState();
+    }
+
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
+    function getBoxItems(boxId) {
+      return inventory[boxId] || [];
+    }
+
+    function getBoxTypeCount(boxId) {
+      return getBoxItems(boxId).length;
+    }
+
+    function getBoxTotalQty(boxId) {
+      return getBoxItems(boxId).reduce((sum, item) => sum + Number(item.qty || 0), 0);
+    }
+
+    function formatDateTime(isoString) {
+      const d = new Date(isoString);
+      return d.toLocaleString('en-GB', {
+        year: 'numeric',
+        month: 'short',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-900 text-white'
+      };
+      const icons = {
+        success: 'fa-circle-check',
+        error: 'fa-circle-exclamation',
+        info: 'fa-circle-info'
+      };
+      const el = document.createElement('div');
+      el.className = `${colors[type] || colors.info} px-3.5 py-2.5 rounded-2xl shadow-lg text-xs font-semibold flex items-center gap-2 pointer-events-auto transition-all duration-300`;
+      el.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-6px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    // =========================================================================
+    // NAVIGATION TABS
+    // =========================================================================
+    function switchTab(tabName) {
+      if (tabName !== 'scan' && isScanning) {
+        stopQrScanner();
+      }
+
+      ['map', 'scan', 'history', 'labels'].forEach(t => {
+        const sec = document.getElementById(`view-${t}`);
+        if (sec) sec.classList.toggle('hidden', t !== tabName);
+      });
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle('text-amber-600', isActive);
+        btn.classList.toggle('font-semibold', isActive);
+        btn.classList.toggle('text-slate-500', !isActive);
+        btn.classList.toggle('font-medium', !isActive);
+      });
+
+      if (tabName === 'labels') {
+        renderAllQrLabels();
+      } else if (tabName === 'history') {
+        renderHistory();
+      } else if (tabName === 'map') {
+        renderGrid();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // RENDER 10x10 STORAGE GRID
+    // =========================================================================
+    function renderGrid() {
+      const colHeaders = document.getElementById('gridColHeaders');
+      colHeaders.innerHTML = '<div></div>' + COLS.map(c => `<div>${c}</div>`).join('');
+
+      const query = (document.getElementById('gridSearchInput').value || '').trim().toLowerCase();
+      let totalTypes = 0;
+      let totalItems = 0;
+      let occupiedBoxes = 0;
+      let fullBoxes = 0;
+      let matchCount = 0;
+
+      const body = document.getElementById('storageGridBody');
+      body.innerHTML = '';
+
+      ROWS.forEach(r => {
+        const rowEl = document.createElement('div');
+        rowEl.className = 'grid grid-cols-[24px_repeat(10,minmax(0,1fr))] gap-1 items-center';
+
+        const rowLabel = document.createElement('div');
+        rowLabel.className = 'text-[10px] sm:text-xs font-bold text-slate-500 font-mono text-center';
+        rowLabel.textContent = r;
+        rowEl.appendChild(rowLabel);
+
+        COLS.forEach(c => {
+          const boxId = `${c}${r}`;
+          const items = getBoxItems(boxId);
+          const typeCount = getBoxTypeCount(boxId);
+          const qty = getBoxTotalQty(boxId);
+
+          totalTypes += typeCount;
+          totalItems += qty;
+          if (typeCount > 0) occupiedBoxes++;
+          if (typeCount >= MAX_TYPES_PER_BOX) fullBoxes++;
+
+          let isMatch = false;
+          if (query) {
+            isMatch = boxId.toLowerCase().includes(query) || items.some(it =>
+              (it.partNumber || '').toLowerCase().includes(query) ||
+              (it.drawingNumber || '').toLowerCase().includes(query) ||
+              (it.partName || '').toLowerCase().includes(query) ||
+              (it.customer || '').toLowerCase().includes(query) ||
+              (it.pic || '').toLowerCase().includes(query)
+            );
+            if (isMatch) matchCount++;
+          }
+
+          let colorClasses = 'bg-slate-100 hover:bg-slate-200 text-slate-600 border-slate-200';
+          if (typeCount >= MAX_TYPES_PER_BOX) {
+            colorClasses = 'bg-rose-500 hover:bg-rose-600 text-white border-rose-600';
+          } else if (typeCount > 0) {
+            colorClasses = 'bg-blue-500 hover:bg-blue-600 text-white border-blue-600';
+          }
+
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          cell.onclick = () => openBoxModal(boxId);
+          cell.className = `relative aspect-square rounded-lg border flex flex-col items-center justify-center leading-none transition active:scale-95 ${colorClasses} ${isMatch ? 'search-match' : ''} ${query && !isMatch ? 'opacity-35' : ''}`;
+          cell.title = `${boxId}: ${typeCount}/${MAX_TYPES_PER_BOX} types • ${qty} pcs`;
+          cell.innerHTML = `
+            <span class="text-[9px] sm:text-[11px] font-mono font-bold">${boxId}</span>
+            <span class="text-[8px] sm:text-[9px] font-mono mt-0.5 ${typeCount > 0 ? 'opacity-90' : 'text-slate-400'}">${typeCount}/${MAX_TYPES_PER_BOX}</span>
+          `;
+          rowEl.appendChild(cell);
+        });
+
+        body.appendChild(rowEl);
+      });
+
+      // Update KPIs
+      document.getElementById('kpiTotalTypes').textContent = totalTypes;
+      document.getElementById('kpiTotalItems').textContent = totalItems;
+      document.getElementById('kpiOccupiedBoxes').textContent = occupiedBoxes;
+      document.getElementById('kpiFullBoxes').textContent = fullBoxes;
+
+      // Update Search Match Banner
+      const banner = document.getElementById('searchMatchBanner');
+      const clearBtn = document.getElementById('clearSearchBtn');
+      if (query) {
+        clearBtn.classList.remove('hidden');
+        banner.classList.remove('hidden');
+        document.getElementById('searchMatchText').textContent = matchCount === 0
+          ? `No boxes matching "${query}"`
+          : `Highlighted ${matchCount} matching box${matchCount > 1 ? 'es' : ''}`;
+      } else {
+        clearBtn.classList.add('hidden');
+        banner.classList.add('hidden');
+      }
+    }
+
+    function handleGridSearch() {
+      renderGrid();
+    }
+
+    function clearGridSearch() {
+      document.getElementById('gridSearchInput').value = '';
+      renderGrid();
+    }
+
+    // =========================================================================
+    // BOX DETAIL MODAL & TRANSACTIONS
+    // =========================================================================
+    function openBoxModal(boxId) {
+      activeBoxId = boxId;
+      document.getElementById('modalBoxBadge').textContent = boxId;
+      document.getElementById('modalBoxTitle').textContent = boxId;
+      refreshBoxModal();
+      setBoxModalMode('contents');
+      document.getElementById('boxModal').classList.remove('hidden');
+    }
+
+    function closeBoxModal() {
+      document.getElementById('boxModal').classList.add('hidden');
+      activeBoxId = null;
+    }
+
+    function setBoxModalMode(mode) {
+      const contentsPane = document.getElementById('boxContentsPane');
+      const inputForm = document.getElementById('inputItemForm');
+      const tabContents = document.getElementById('tabContentsBtn');
+      const tabInput = document.getElementById('tabInputBtn');
+
+      if (mode === 'input') {
+        contentsPane.classList.add('hidden');
+        inputForm.classList.remove('hidden');
+        tabInput.className = 'py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition';
+        tabContents.className = 'py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+        document.getElementById('formOperatorPreview').textContent = currentOperator;
+      } else {
+        contentsPane.classList.remove('hidden');
+        inputForm.classList.add('hidden');
+        tabContents.className = 'py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition';
+        tabInput.className = 'py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+      }
+    }
+
+    function refreshBoxModal() {
+      if (!activeBoxId) return;
+      const items = getBoxItems(activeBoxId);
+      const typeCount = getBoxTypeCount(activeBoxId);
+      const totalQty = getBoxTotalQty(activeBoxId);
+      const remaining = Math.max(0, MAX_TYPES_PER_BOX - typeCount);
+      const pct = Math.min(100, (typeCount / MAX_TYPES_PER_BOX) * 100);
+
+      document.getElementById('modalBoxTypes').textContent = typeCount;
+      document.getElementById('modalBoxQty').textContent = totalQty;
+      document.getElementById('modalRemainingText').textContent = remaining === 0
+        ? '15/15 types full — top-up existing Part Numbers only'
+        : `${remaining} new type slot${remaining > 1 ? 's' : ''} remaining`;
+
+      const bar = document.getElementById('modalCapacityBar');
+      bar.style.width = `${pct}%`;
+      const pill = document.getElementById('modalStatusPill');
+
+      if (typeCount === 0) {
+        bar.className = 'h-full bg-slate-400 transition-all duration-300 rounded-full';
+        pill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-200 text-slate-700';
+        pill.textContent = 'Empty';
+      } else if (typeCount >= MAX_TYPES_PER_BOX) {
+        bar.className = 'h-full bg-rose-500 transition-all duration-300 rounded-full';
+        pill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-100 text-rose-700';
+        pill.textContent = 'Full 15/15 Types';
+      } else {
+        bar.className = 'h-full bg-blue-500 transition-all duration-300 rounded-full';
+        pill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-100 text-blue-700';
+        pill.textContent = 'Partial';
+      }
+
+      document.getElementById('formSlotStatus').textContent = remaining === 0
+        ? 'Full (Top-up only)'
+        : `${remaining} new slot${remaining > 1 ? 's' : ''}`;
+      document.getElementById('submitInputBtn').disabled = false;
+      document.getElementById('topUpHintBanner').classList.add('hidden');
+
+      const pane = document.getElementById('boxContentsPane');
+      if (items.length === 0) {
+        pane.innerHTML = `
+          <div class="text-center py-8 px-4 bg-slate-50 rounded-2xl border border-dashed border-slate-300">
+            <i class="fa-solid fa-box-open text-3xl text-slate-300 mb-2"></i>
+            <p class="text-sm font-semibold text-slate-600">Box ${activeBoxId} is empty</p>
+            <p class="text-xs text-slate-400 mt-1 mb-3">Add up to 15 unique item types (unlimited pcs per type).</p>
+            <button onclick="setBoxModalMode('input')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition">
+              <i class="fa-solid fa-plus mr-1"></i> Input First Item
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      pane.innerHTML = items.map(item => `
+        <div class="bg-white border border-slate-200 rounded-2xl p-3 shadow-xs space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-mono text-xs font-bold bg-slate-100 text-slate-800 px-2 py-0.5 rounded-lg">${escapeHtml(item.partNumber)}</span>
+                <span class="font-mono text-[11px] text-slate-500">${escapeHtml(item.drawingNumber)}</span>
+              </div>
+              <h4 class="text-sm font-bold text-slate-900 mt-1">${escapeHtml(item.partName)}</h4>
+            </div>
+            <div class="shrink-0 bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-xl text-center">
+              <div class="text-[9px] font-bold uppercase leading-none">Qty</div>
+              <div class="text-base font-extrabold font-mono leading-tight">${item.qty}</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1 text-[11px] text-slate-600 bg-slate-50 rounded-xl p-2">
+            <div><span class="text-slate-400">PIC:</span> <strong>${escapeHtml(item.pic)}</strong></div>
+            <div><span class="text-slate-400">Cust:</span> <strong>${escapeHtml(item.customer)}</strong></div>
+            <div class="col-span-2 text-[10px] text-slate-400">
+              Last: ${formatDateTime(item.updatedAt)} by ${escapeHtml(item.updatedBy)}
+            </div>
+          </div>
+
+          <!-- Take Item Row -->
+          <div class="flex items-center gap-2 pt-1">
+            <input id="takeQty-${item.id}" type="number" min="1" max="${item.qty}" value="1" class="w-20 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold text-center focus:outline-none focus:ring-2 focus:ring-rose-500" />
+            <button onclick="handleTakeItem('${item.id}')" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white py-1.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95">
+              <i class="fa-solid fa-arrow-up-from-bracket"></i> Take Item
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function handleInputItemSubmit(e) {
+      e.preventDefault();
+      if (!activeBoxId) return;
+
+      const qty = parseInt(document.getElementById('inQuantity').value, 10);
+      if (isNaN(qty) || qty < 1) {
+        showToast('Please enter a valid quantity (at least 1 pc).', 'error');
+        return;
+      }
+
+      const partNumber = document.getElementById('inPartNumber').value.trim();
+      const drawingNumber = document.getElementById('inDrawingNumber').value.trim();
+      const partName = document.getElementById('inPartName').value.trim();
+      const pic = document.getElementById('inPic').value.trim();
+      const customer = document.getElementById('inCustomer').value.trim();
+
+      const items = getBoxItems(activeBoxId);
+      const existing = items.find(it => (it.partNumber || '').toLowerCase() === partNumber.toLowerCase());
+
+      if (!existing && items.length >= MAX_TYPES_PER_BOX) {
+        showToast(`Box ${activeBoxId} is full (15/15 types)! Cannot add a new Part Number. You can still top up an existing one.`, 'error');
+        return;
+      }
+
+      openTxConfirmModal({
+        type: 'INPUT',
+        boxId: activeBoxId,
+        partNumber,
+        drawingNumber,
+        partName,
+        pic,
+        customer,
+        qty,
+        isTopUp: Boolean(existing)
+      });
+    }
+
+    function handleTakeItem(itemId) {
+      if (!activeBoxId) return;
+      const items = getBoxItems(activeBoxId);
+      const item = items.find(it => it.id === itemId);
+      if (!item) return;
+
+      const inputEl = document.getElementById(`takeQty-${itemId}`);
+      const takeQty = parseInt(inputEl.value, 10);
+
+      if (isNaN(takeQty) || takeQty < 1 || takeQty > item.qty) {
+        showToast(`Enter a quantity between 1 and ${item.qty}.`, 'error');
+        return;
+      }
+
+      openTxConfirmModal({
+        type: 'TAKE',
+        boxId: activeBoxId,
+        itemId: item.id,
+        partNumber: item.partNumber,
+        drawingNumber: item.drawingNumber,
+        partName: item.partName,
+        pic: item.pic,
+        customer: item.customer,
+        qty: takeQty,
+        currentQty: item.qty
+      });
+    }
+
+    function openTxConfirmModal(txData) {
+      pendingTx = txData;
+      const isInput = txData.type === 'INPUT';
+      const iconEl = document.getElementById('txConfirmIcon');
+      const titleEl = document.getElementById('txConfirmTitle');
+      const submitBtn = document.getElementById('txConfirmSubmitBtn');
+      const summaryEl = document.getElementById('txConfirmSummary');
+      const opInput = document.getElementById('txConfirmOperatorInput');
+      const opHint = document.getElementById('txConfirmOperatorHint');
+
+      if (isInput) {
+        iconEl.className = 'w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0';
+        iconEl.innerHTML = '<i class="fa-solid fa-arrow-right-to-bracket text-lg"></i>';
+        titleEl.textContent = txData.isTopUp ? 'Confirm Top-Up Input' : 'Confirm Input Item';
+        submitBtn.className = 'flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-sm transition active:scale-95';
+        submitBtn.textContent = 'Confirm Input';
+        opHint.textContent = 'Operator who inputs this item will be recorded.';
+      } else {
+        iconEl.className = 'w-10 h-10 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0';
+        iconEl.innerHTML = '<i class="fa-solid fa-arrow-right-from-bracket text-lg"></i>';
+        titleEl.textContent = 'Confirm Take Item';
+        submitBtn.className = 'flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-sm transition active:scale-95';
+        submitBtn.textContent = 'Confirm Take';
+        opHint.textContent = 'Operator who takes this item must be recorded.';
+      }
+
+      summaryEl.innerHTML = `
+        <div class="flex justify-between"><span class="text-slate-500">Transaction:</span><strong class="${isInput ? 'text-emerald-700' : 'text-rose-700'}">${txData.type}</strong></div>
+        <div class="flex justify-between"><span class="text-slate-500">Box ID:</span><strong class="font-mono">${escapeHtml(txData.boxId)}</strong></div>
+        <div class="flex justify-between"><span class="text-slate-500">Part Number:</span><strong class="font-mono">${escapeHtml(txData.partNumber)}</strong></div>
+        <div class="flex justify-between gap-2"><span class="text-slate-500 shrink-0">Part Name:</span><strong class="text-right truncate">${escapeHtml(txData.partName)}</strong></div>
+        <div class="flex justify-between"><span class="text-slate-500">Quantity:</span><strong class="font-mono ${isInput ? 'text-emerald-700' : 'text-rose-700'}">${isInput ? '+' : '-'}${txData.qty} pcs</strong></div>
+        ${!isInput ? `<div class="flex justify-between"><span class="text-slate-500">Remaining:</span><strong class="font-mono">${txData.currentQty - txData.qty} pcs</strong></div>` : ''}
+      `;
+
+      opInput.value = currentOperator;
+      document.getElementById('txConfirmModal').classList.remove('hidden');
+      setTimeout(() => opInput.focus(), 50);
+    }
+
+    function closeTxConfirmModal() {
+      document.getElementById('txConfirmModal').classList.add('hidden');
+      pendingTx = null;
+    }
+
+    function confirmPendingTransaction() {
+      if (!pendingTx) return;
+      const operatorName = document.getElementById('txConfirmOperatorInput').value.trim();
+      if (!operatorName) {
+        showToast('Operator name is required to confirm this transaction.', 'error');
+        document.getElementById('txConfirmOperatorInput').focus();
+        return;
+      }
+
+      // Sync active operator
+      currentOperator = operatorName;
+      updateOperatorUI();
+      const nowIso = new Date().toISOString();
+      const tx = pendingTx;
+
+      if (tx.type === 'INPUT') {
+        if (!inventory[tx.boxId]) inventory[tx.boxId] = [];
+        const items = inventory[tx.boxId];
+        const existing = items.find(it => (it.partNumber || '').toLowerCase() === tx.partNumber.toLowerCase());
+
+        if (existing) {
+          existing.qty += tx.qty;
+          existing.updatedAt = nowIso;
+          existing.updatedBy = operatorName;
+          if (tx.drawingNumber) existing.drawingNumber = tx.drawingNumber;
+          if (tx.partName) existing.partName = tx.partName;
+          if (tx.pic) existing.pic = tx.pic;
+          if (tx.customer) existing.customer = tx.customer;
+        } else {
+          if (items.length >= MAX_TYPES_PER_BOX) {
+            showToast(`Box ${tx.boxId} is full (15/15 types)!`, 'error');
+            closeTxConfirmModal();
+            return;
+          }
+          items.push({
+            id: 'itm-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+            partNumber: tx.partNumber,
+            drawingNumber: tx.drawingNumber,
+            partName: tx.partName,
+            pic: tx.pic,
+            customer: tx.customer,
+            qty: tx.qty,
+            updatedAt: nowIso,
+            updatedBy: operatorName
+          });
+        }
+
+        const newTx = {
+          id: 'tx-' + Date.now(),
+          timestamp: nowIso,
+          type: 'INPUT',
+          boxId: tx.boxId,
+          partNumber: tx.partNumber,
+          drawingNumber: tx.drawingNumber,
+          partName: tx.partName,
+          qty: tx.qty,
+          operator: operatorName,
+          pic: tx.pic,
+          customer: tx.customer
+        };
+        historyLog.unshift(newTx);
+
+        saveState();
+        if (window.cloudSaveBox) window.cloudSaveBox(tx.boxId, inventory[tx.boxId] || []);
+        if (window.cloudAddHistory) window.cloudAddHistory(newTx);
+
+        const formEl = document.getElementById('inputItemForm');
+        if (formEl) formEl.reset();
+        const qtyInput = document.getElementById('inQuantity');
+        if (qtyInput) qtyInput.value = 1;
+
+        closeTxConfirmModal();
+        refreshBoxModal();
+        renderGrid();
+        renderHistory();
+        setBoxModalMode('contents');
+        showToast(
+          existing
+            ? `Topped up +${tx.qty} pcs to ${tx.partNumber} in Box ${tx.boxId} (${operatorName})`
+            : `Added new type ${tx.partNumber} (${tx.qty} pcs) to Box ${tx.boxId} (${operatorName})`,
+          'success'
+        );
+      } else if (tx.type === 'TAKE') {
+        const items = getBoxItems(tx.boxId);
+        const idx = items.findIndex(it => it.id === tx.itemId);
+        if (idx === -1) {
+          closeTxConfirmModal();
+          return;
+        }
+
+        const item = items[idx];
+        item.qty -= tx.qty;
+        item.updatedAt = nowIso;
+        item.updatedBy = operatorName;
+
+        const newTakeTx = {
+          id: 'tx-' + Date.now(),
+          timestamp: nowIso,
+          type: 'TAKE',
+          boxId: tx.boxId,
+          partNumber: item.partNumber,
+          drawingNumber: item.drawingNumber,
+          partName: item.partName,
+          qty: tx.qty,
+          operator: operatorName,
+          pic: item.pic,
+          customer: item.customer
+        };
+        historyLog.unshift(newTakeTx);
+
+        if (item.qty <= 0) {
+          items.splice(idx, 1);
+        }
+        if (items.length === 0) {
+          delete inventory[tx.boxId];
+        }
+
+        saveState();
+        if (window.cloudSaveBox) window.cloudSaveBox(tx.boxId, inventory[tx.boxId] || []);
+        if (window.cloudAddHistory) window.cloudAddHistory(newTakeTx);
+
+        closeTxConfirmModal();
+        refreshBoxModal();
+        renderGrid();
+        renderHistory();
+        showToast(`Took ${tx.qty}× ${item.partNumber} from Box ${tx.boxId} by ${operatorName}`, 'info');
+      }
+    }
+
+    // =========================================================================
+    // QR CODE SCANNER & MANUAL JUMP
+    // =========================================================================
+    function populateManualSelectors() {
+      const colSel = document.getElementById('manualBoxCol');
+      const rowSel = document.getElementById('manualBoxRow');
+      colSel.innerHTML = COLS.map(c => `<option value="${c}">Col ${c}</option>`).join('');
+      rowSel.innerHTML = ROWS.map(r => `<option value="${r}">Row ${r}</option>`).join('');
+    }
+
+    function renderQuickScanChips() {
+      const demoBoxes = ['A1', 'B3', 'D5', 'F2', 'C4', 'J10'];
+      const container = document.getElementById('quickScanChips');
+      container.innerHTML = demoBoxes.map(id => `
+        <button onclick="onQrDecoded('SAMPLE-BOX:${id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-amber-100 border border-slate-200 hover:border-amber-300 text-xs font-mono font-bold text-slate-700 transition active:scale-95">
+          <i class="fa-solid fa-qrcode mr-1 text-slate-400"></i>${id}
+        </button>
+      `).join('');
+    }
+
+    function jumpToManualBox() {
+      const col = document.getElementById('manualBoxCol').value;
+      const row = document.getElementById('manualBoxRow').value;
+      openBoxModal(`${col}${row}`);
+    }
+
+    function startQrScanner() {
+      if (typeof Html5Qrcode === 'undefined') {
+        showToast('QR Scanner library unavailable offline. Use manual jump.', 'error');
+        return;
+      }
+
+      document.getElementById('scannerPlaceholder').classList.add('hidden');
+      document.getElementById('startScanBtn').classList.add('hidden');
+      document.getElementById('stopScanBtn').classList.remove('hidden');
+
+      if (!html5QrCode) {
+        html5QrCode = new Html5Qrcode('qr-reader');
+      }
+
+      html5QrCode.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 200, height: 200 } },
+        (decodedText) => {
+          onQrDecoded(decodedText);
+          stopQrScanner();
+        },
+        () => {}
+      ).then(() => {
+        isScanning = true;
+      }).catch(() => {
+        showToast('Camera access denied or unavailable. Use Quick-Scan below.', 'error');
+        stopQrScanner();
+      });
+    }
+
+    function stopQrScanner() {
+      const resetUi = () => {
+        isScanning = false;
+        document.getElementById('scannerPlaceholder').classList.remove('hidden');
+        document.getElementById('startScanBtn').classList.remove('hidden');
+        document.getElementById('stopScanBtn').classList.add('hidden');
+      };
+
+      if (html5QrCode && isScanning) {
+        html5QrCode.stop().then(resetUi).catch(resetUi);
+      } else {
+        resetUi();
+      }
+    }
+
+    function onQrDecoded(text) {
+      const cleaned = String(text || '').trim().toUpperCase().replace('SAMPLE-BOX:', '');
+      if (/^[A-J](10|[1-9])$/.test(cleaned)) {
+        showToast(`QR Detected: Box ${cleaned}`, 'success');
+        openBoxModal(cleaned);
+      } else {
+        showToast(`Unrecognized QR payload: ${text}`, 'error');
+      }
+    }
+
+    // =========================================================================
+    // QR LABEL GENERATION (SINGLE & ALL A1-J10)
+    // =========================================================================
+    function openSingleQrModal(boxId) {
+      if (!boxId) return;
+      const container = document.getElementById('singleQrBox');
+      container.innerHTML = '';
+      const payload = `SAMPLE-BOX:${boxId}`;
+      document.getElementById('singleQrLabelId').textContent = boxId;
+      document.getElementById('singleQrPayload').textContent = payload;
+
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(container, {
+          text: payload,
+          width: 140,
+          height: 140,
+          colorDark: '#0f172a',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } else {
+        container.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(payload)}" alt="${boxId}" class="w-[140px] h-[140px]" />`;
+      }
+
+      document.getElementById('qrLabelModal').classList.remove('hidden');
+    }
+
+    function closeSingleQrModal() {
+      document.getElementById('qrLabelModal').classList.add('hidden');
+    }
+
+    function renderAllQrLabels() {
+      const grid = document.getElementById('allQrLabelsGrid');
+      const filter = document.getElementById('labelRangeFilter').value;
+      grid.innerHTML = '';
+
+      const boxIds = [];
+      COLS.forEach(c => {
+        ROWS.forEach(r => {
+          const id = `${c}${r}`;
+          if (filter === 'ALL') boxIds.push(id);
+          else if (filter === 'OCCUPIED' && getBoxTotalQty(id) > 0) boxIds.push(id);
+          else if (filter === c) boxIds.push(id);
+        });
+      });
+
+      if (boxIds.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-8 text-xs text-slate-500">No boxes match this filter.</div>`;
+        return;
+      }
+
+      boxIds.forEach(id => {
+        const card = document.createElement('div');
+        card.className = 'qr-card bg-white rounded-2xl border border-slate-200 p-3 flex flex-col items-center justify-center text-center shadow-xs';
+        const qrHolderId = `qr-lbl-${id}`;
+        card.innerHTML = `
+          <div id="${qrHolderId}" class="p-1 bg-white rounded-lg"></div>
+          <div class="text-sm font-black font-mono text-slate-900 mt-1.5">${id}</div>
+          <div class="text-[9px] font-mono text-slate-400">SAMPLE-BOX:${id}</div>
+        `;
+        grid.appendChild(card);
+
+        const holder = document.getElementById(qrHolderId);
+        if (typeof QRCode !== 'undefined') {
+          new QRCode(holder, {
+            text: `SAMPLE-BOX:${id}`,
+            width: 84,
+            height: 84,
+            colorDark: '#0f172a',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.L
+          });
+        } else {
+          holder.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=84x84&data=${encodeURIComponent('SAMPLE-BOX:' + id)}" alt="${id}" class="w-[84px] h-[84px]" />`;
+        }
+      });
+    }
+
+    // =========================================================================
+    // TRANSACTION HISTORY & CSV EXPORT
+    // =========================================================================
+    function renderHistory() {
+      const container = document.getElementById('historyContainer');
+      const search = (document.getElementById('historySearchInput').value || '').trim().toLowerCase();
+      const typeFilter = document.getElementById('historyTypeFilter').value;
+
+      const filtered = historyLog.filter(tx => {
+        if (typeFilter !== 'ALL' && tx.type !== typeFilter) return false;
+        if (!search) return true;
+        return [tx.boxId, tx.partNumber, tx.drawingNumber, tx.partName, tx.operator, tx.pic, tx.customer]
+          .some(v => String(v || '').toLowerCase().includes(search));
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-500 text-xs">
+            No transactions found.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(tx => {
+        const isInput = tx.type === 'INPUT';
+        return `
+          <div class="bg-white rounded-2xl p-3 border border-slate-200 shadow-xs flex items-start gap-3">
+            <div class="w-9 h-9 rounded-xl shrink-0 flex items-center justify-center font-bold text-sm ${isInput ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
+              <i class="fa-solid ${isInput ? 'fa-arrow-right-to-bracket' : 'fa-arrow-right-from-bracket'}"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${isInput ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}">${tx.type}</span>
+                  <button onclick="openBoxModal('${tx.boxId}')" class="font-mono text-xs font-bold text-slate-900 bg-slate-100 hover:bg-amber-100 px-2 py-0.5 rounded-md transition">Box ${tx.boxId}</button>
+                  <span class="font-mono text-xs font-extrabold ${isInput ? 'text-emerald-700' : 'text-rose-700'}">${isInput ? '+' : '-'}${tx.qty}</span>
+                </div>
+                <span class="text-[10px] text-slate-400 font-mono">${formatDateTime(tx.timestamp)}</span>
+              </div>
+              <div class="text-xs font-bold text-slate-900 mt-1 truncate">
+                ${escapeHtml(tx.partName)} <span class="font-mono font-normal text-slate-500">(${escapeHtml(tx.partNumber)})</span>
+              </div>
+              <div class="text-[11px] text-slate-500 mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
+                <span><i class="fa-solid fa-user-gear mr-1 text-slate-400"></i>${escapeHtml(tx.operator)}</span>
+                <span><i class="fa-solid fa-user-tie mr-1 text-slate-400"></i>PIC: ${escapeHtml(tx.pic)}</span>
+                <span><i class="fa-solid fa-building mr-1 text-slate-400"></i>${escapeHtml(tx.customer)}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function exportHistoryCSV() {
+      if (historyLog.length === 0) {
+        showToast('No transaction history to export.', 'error');
+        return;
+      }
+      const headers = ['Timestamp', 'Type', 'Box ID', 'Part Number', 'Drawing Number', 'Part Name', 'Quantity', 'Operator', 'PIC', 'Customer'];
+      const rows = historyLog.map(tx => [
+        tx.timestamp, tx.type, tx.boxId, tx.partNumber, tx.drawingNumber, tx.partName, tx.qty, tx.operator, tx.pic, tx.customer
+      ].map(val => `"${String(val || '').replace(/"/g, '""')}"`).join(','));
+
+      const csv = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `samplerack-history-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV exported successfully.', 'success');
+    }
+
+    // =========================================================================
+    // OPERATOR & RESET MODALS
+    // =========================================================================
+    function updateOperatorUI() {
+      document.getElementById('currentOperatorLabel').textContent = currentOperator;
+    }
+
+    function openOperatorModal() {
+      document.getElementById('operatorNameInput').value = currentOperator;
+      document.getElementById('operatorModal').classList.remove('hidden');
+    }
+
+    function closeOperatorModal() {
+      document.getElementById('operatorModal').classList.add('hidden');
+    }
+
+    function quickSetOperator(name) {
+      document.getElementById('operatorNameInput').value = name;
+    }
+
+    function saveOperatorName() {
+      const val = document.getElementById('operatorNameInput').value.trim();
+      if (!val) {
+        showToast('Operator name cannot be empty.', 'error');
+        return;
+      }
+      currentOperator = val;
+      saveState();
+      updateOperatorUI();
+      closeOperatorModal();
+      showToast(`Active operator set to ${currentOperator}`, 'success');
+    }
+
+    function openResetConfirm() {
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeResetConfirm() {
+      document.getElementById('confirmModal').classList.add('hidden');
+    }
+
+    function resetData(mode) {
+      const oldBoxIds = Object.keys(inventory);
+      const oldTxIds = historyLog.map(t => t.id).filter(Boolean);
+      if (mode === 'seed') {
+        seedSampleData();
+        if (window.cloudClearAll) {
+          window.cloudClearAll(oldBoxIds, oldTxIds).then(() => {
+            Object.entries(inventory).forEach(([bId, items]) => {
+              if (window.cloudSaveBox) window.cloudSaveBox(bId, items);
+            });
+            historyLog.forEach((tx) => {
+              if (window.cloudAddHistory) window.cloudAddHistory(tx);
+            });
+          });
+        }
+        showToast('Demo sample data restored.', 'success');
+      } else {
+        inventory = {};
+        historyLog = [];
+        saveState();
+        if (window.cloudClearAll) window.cloudClearAll(oldBoxIds, oldTxIds);
+        showToast('All boxes and history cleared.', 'info');
+      }
+      closeResetConfirm();
+      renderGrid();
+      renderHistory();
+    }
+  </script>
+</body>
+</html>
